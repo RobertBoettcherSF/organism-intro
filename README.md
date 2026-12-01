@@ -1,0 +1,27 @@
+# ORGANISM — a short film for Jana
+
+A Bio-Dome-style (1996) opening-credits animation, drawn entirely in code (canvas 2D + Web Audio).
+No video, no copyrighted assets: just `index.html` and the song `organism.mp3`.
+
+**Play it:** https://raw.githack.com/RobertBoettcherSF/organism-intro/main/index.html
+(or GitHub Pages: https://robertboettchersf.github.io/organism-intro/)
+
+Tap the big button (browsers block autoplay with sound). Works on phone and desktop. Replay at the end.
+
+## What's in it
+- Fake projector flicker and film-leader countdown (synced to the sung count-in)
+- Mixed-case white credits over huge drifting purple ghost text
+- Title *ORGANISM* built from "object letters" (coffee cups, paper, cigarettes, envelopes, starfish)
+- Car-windshield POV with objects flying past the glass, crumpled-paper wipes, spinning kaleidoscopes,
+  graffiti / trash / radioactive / slime collage flashes
+- Lyric words taking over the screen in different styles, timed to the vocals (ORGANISM, UNDERLINED, AGAIN, FOR YOURSELF, DIRECTION, ONE DAY AT A TIME ...)
+- Synthesized sound effects (projector whir, whooshes, paper crunch) layered quietly over the music
+
+## How it was timed
+`tools/analyze.py` runs faster-whisper (word timestamps) and librosa (beat tracking, ~184 BPM grid) on the track.
+The result is in `tools/timing.json`; the beat grid is embedded in `index.html` and every cut lands on a beat.
+
+## Preview a moment
+`index.html?t=42.6` renders the frame at 42.6 seconds without starting playback.
+
+Music: Robert Boettcher with Suno. Animation and sound effects: Organism Robert (a Grok Bot production).
