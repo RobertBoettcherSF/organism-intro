@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:,">
 <title>ORGANISM — for Jana</title>
+<!-- lyric-script-v2 -->
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;background:#000}
@@ -114,8 +115,7 @@ const setF=(c,px)=>{c.font=`900 ${px}px ${FF}`};
 const _m=mkCanvas(8,8).getContext('2d');
 function fitPx(text,maxW,maxH){setF(_m,100);const w=_m.measureText(text).width;return Math.min(100*maxW/w,maxH/0.78)}
 function wordLayout(text){
-  const a=fitPx(text,W*.94,H*.9),b=fitPx(text,H*.94,W*.9);
-  return b>a*1.8?{rot:-Math.PI/2,px:b}:{rot:0,px:a};
+  return {rot:0,px:fitPx(text,W*.94,H*.55)};
 }
 function wrapLines(text,maxLines){
   const w=text.split(' ');if(w.length<2)return[text];
@@ -410,50 +410,237 @@ function styleStack(c,words,times,lt,t0,seed,soft){
     c.fillText(words[i],0,0);c.restore();c.shadowBlur=0}
 }
 
+
+/* ---------------- script lyrics (word-timed, never rotated) ---------------- */
+const KEYCOL={organism:'#fff',underlined:'#fff',again:'#fff',yourself:'#ff4da3',direction:'#e8eef6',odat:null,star:'#ff8a3d'};
+function measureW(text,px,font){_m.font=font||(`900 ${px}px ${FF}`);return _m.measureText(text).width}
+function wordFont(px,key){
+  if(key==='again')return `italic 900 ${px}px Impact,"Arial Black",Arial,sans-serif`;
+  if(key==='direction'||key==='yourself'||key==='organism')return `900 ${px}px ${FF}`;
+  return `900 ${px}px ${FF}`;
+}
+function wrapWords(words,px,maxW,scaleKey){
+  const space=Math.max(measureW(' ',px), px*0.36);
+  const rows=[];let row=[],rw=0;
+  for(const wd of words){
+    const sc=(wd.key&&scaleKey)?scaleKey:1, font=wordFont(px*sc,wd.key);
+    const ww=measureW(wd.w,px*sc,font);
+    if(row.length&&rw+ww+space>maxW){rows.push({items:row,w:rw});row=[];rw=0}
+    const need=ww+(row.length?space:0);
+    row.push(Object.assign({},wd,{ww,sc,font,px:px*sc}));
+    rw+=need;
+  }
+  if(row.length)rows.push({items:row,w:rw});
+  return rows;
+}
+function layoutScriptLine(line){
+  const maxW=W*.92, maxH=H*.62, portrait=W/H<.85;
+  const form=line.form||'';
+  const keys=line.words.filter(w=>w.key);
+  const splitKey=form&&keys.length?keys[keys.length-1].key:null;
+  function pack(px){
+    if(form==='organism'){
+      const head=line.words[0], rest=line.words.slice(1);
+      const hfont0=wordFont(100,'organism');
+      const hpx=Math.min(px*1.55, 100*maxW/Math.max(1,measureW(head.w,100,hfont0)));
+      const hrow={items:[Object.assign({},head,{ww:measureW(head.w,hpx,wordFont(hpx,'organism')),sc:hpx/px,font:wordFont(hpx,'organism'),px:hpx,key:'organism'})],w:0};
+      hrow.w=hrow.items[0].ww;
+      const rows=[hrow,...wrapWords(rest,px,maxW,1)];
+      return rows;
+    }
+    if(splitKey&&form!=='odat'&&form!=='odatSoft'&&form!=='odatEncore'){
+      const i=line.words.findIndex(w=>w.key);
+      if(i>=0){
+        let j=i;const mid=[];
+        while(j<line.words.length&&line.words[j].key){mid.push(line.words[j]);j++}
+        const before=line.words.slice(0,i), after2=line.words.slice(j);
+        const midText=mid.map(w=>w.w).join(' ');
+        const kpx=Math.min(px*1.35, 100*maxW/Math.max(1,measureW(midText,100,wordFont(100,splitKey))));
+        const rows=[...wrapWords(before,px,maxW,1)];
+        rows.push(...wrapWords(mid,kpx,maxW,1));
+        if(after2.length)rows.push(...wrapWords(after2,px,maxW,1));
+        return rows;
+      }
+    }
+    return wrapWords(line.words,px,maxW,1);
+  }
+  let lo=18,hi=Math.min(S*.14, portrait?36:56), best=null;
+  for(let n=0;n<12;n++){
+    const px=(lo+hi)/2, rows=pack(px);
+    const lh=px*1.18, h=rows.reduce((a,r)=>a+Math.max(r.items[0]?r.items[0].px:px,px)*1.18,0);
+    const too=h>maxH||rows.some(r=>r.w>maxW+1)||rows.length>(portrait?4:3);
+    if(too)hi=px;else{best={px,rows,h};lo=px}
+  }
+  if(!best){const px=lo,rows=pack(px);best={px,rows,h:rows.length*px*1.18}}
+  return best;
+}
+function fillKeyWord(c,wd,t){
+  const key=wd.key, age=Math.max(0,t-wd.t);
+  if(key==='direction'){
+    const g=c.createLinearGradient(-wd.ww/2,0,wd.ww/2,0);
+    const sh=(t*wd.ww*.4)%(wd.ww*1.5);
+    g.addColorStop(0,'#6c7077');g.addColorStop(.35,'#fff');g.addColorStop(.55,'#9aa0a8');g.addColorStop(.8,'#f1f3f5');g.addColorStop(1,'#5a5e66');
+    return g;
+  }
+  if(key==='yourself')return '#ff4da3';
+  if(key==='odat') return STACKCOL[(wd.i||0)%STACKCOL.length];
+  if(key==='star')return '#ffb060';
+  if(key==='again')return '#fff';
+  return '#fff';
+}
+function drawLyricGhost(c,lines,lt,px){
+  const gp=px*1.45;setF(c,gp);c.fillStyle='rgba(88,62,128,.18)';c.textAlign='center';c.textBaseline='middle';
+  const dx=-lt*S*.03,dy=lt*S*.01;
+  c.save();c.translate(W/2+dx,H/2+dy);
+  lines.forEach((l,i)=>c.fillText(l,0,(i-(lines.length-1)/2)*gp*.95));
+  c.restore();
+}
+function drawScriptLine(c,line,t,alpha){
+  const L=layoutScriptLine(line), form=line.form||'';
+  const ghost=line.words.map(w=>w.w).join(' ');
+  const glines=wrapLines(ghost, W/H<.9?4:3);
+  c.save();c.globalAlpha=alpha;c.beginPath();c.rect(0,0,W,H);c.clip();
+  drawLyricGhost(c,glines,t-line.t,Math.max(L.px*.85,S*.06));
+  c.restore();
+  const blockH=L.h+L.px*.8, by=H*.46;
+  const grd=c.createLinearGradient(0,by-blockH/2,0,by+blockH/2);
+  grd.addColorStop(0,'rgba(0,0,0,0)');grd.addColorStop(.18,`rgba(0,0,0,${.55*alpha})`);grd.addColorStop(.82,`rgba(0,0,0,${.55*alpha})`);grd.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=grd;c.fillRect(0,by-blockH/2-L.px*.25,W,blockH+L.px*.5);
+  let y=by-L.h/2;
+  c.textAlign='center';c.textBaseline='middle';
+  const space=Math.max(measureW(' ',L.px), L.px*0.36);
+  for(const row of L.rows){
+    const rowH=Math.max(...row.items.map(it=>it.px),L.px)*1.22;
+    let x=(W-row.w)/2;
+    for(let i=0;i<row.items.length;i++){
+      const wd=row.items[i];
+      const appeared=t+0.02>=wd.t, age=t-wd.t, pop=appeared?eob(age/.12):0;
+      const sc=appeared?lerp(1.16,1,clamp(pop)):1;
+      const al=appeared?alpha:0;
+      if(al>0.01){
+        c.save();c.translate(x+wd.ww/2,y+rowH/2);c.scale(sc,sc);c.globalAlpha=al;
+        c.font=wd.font;c.textAlign='center';c.textBaseline='middle';
+        c.lineJoin='round';c.lineCap='round';
+        c.shadowColor='rgba(0,0,0,.9)';c.shadowBlur=Math.max(4,wd.px*.12);
+        c.strokeStyle='rgba(0,0,0,.9)';c.lineWidth=Math.max(3,wd.px*.12);c.strokeText(wd.w,0,0);
+        c.fillStyle=fillKeyWord(c,wd,t);
+        if(wd.key==='organism'){
+          c.shadowBlur=0;
+          c.fillStyle='rgba(255,30,60,.7)';c.fillText(wd.w,-wd.px*.03,0);
+          c.fillStyle='rgba(0,230,255,.7)';c.fillText(wd.w,wd.px*.03,0);
+          c.fillStyle='#fff';
+        }
+        if(wd.key==='again'){
+          c.shadowBlur=0;
+          c.fillStyle='rgba(255,30,60,.85)';c.fillText(wd.w,-wd.px*.04,0);
+          c.fillStyle='rgba(0,230,255,.85)';c.fillText(wd.w,wd.px*.04,0);
+          c.fillStyle='#fff';
+        }
+        c.fillText(wd.w,0,0);
+        c.shadowBlur=0;
+        if(wd.key==='underlined'){
+          const pr=clamp(age/.28);
+          c.strokeStyle='#ffe14a';c.lineWidth=wd.px*.08;c.beginPath();
+          for(let k=0;k<=20*pr;k++){const xx=-wd.ww/2+wd.ww*k/20,yy=wd.px*.48+Math.sin(k*1.7)*wd.px*.03;k?c.lineTo(xx,yy):c.moveTo(xx,yy)}c.stroke();
+        }
+        c.restore();
+      }
+      x+=wd.ww+(i<row.items.length-1?space:0);
+    }
+    // starfish accents
+    if(form==='star'&&row.items.some(w=>w.key==='star'&&t>=w.t)){
+      sprite(c,4,W*.12,y+rowH/2,S*.16,(t-line.t)*3,alpha);
+      sprite(c,4,W*.88,y+rowH/2,S*.14,-(t-line.t)*2.4,alpha);
+    }
+    y+=rowH;
+  }
+}
+function drawGapCredit(c,lt,d,text,seed){
+  const a=Math.min(clamp(lt/.14),clamp((d-lt)/.16));if(a<=0)return;
+  const ml=W/H<.9?3:2;const lines=wrapLines(text,ml);
+  setF(_m,100);const mw=Math.max(...lines.map(l=>_m.measureText(l).width));
+  const px=Math.min(100*W*.86/mw,H*.28/(lines.length*1.05)/.9,S*.14);
+  c.save();c.globalAlpha=a;
+  c.beginPath();c.rect(0,0,W,H);c.clip();drawGhost(c,lines,lt,Math.max(px,S*.08));
+  const by=H*.5;
+  const scr=c.createLinearGradient(0,by-px*lines.length,0,by+px*lines.length);
+  scr.addColorStop(0,'rgba(0,0,0,0)');scr.addColorStop(.3,'rgba(0,0,0,.4)');scr.addColorStop(.7,'rgba(0,0,0,.4)');scr.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=scr;c.fillRect(0,by-px*lines.length,W,px*lines.length*2);
+  setF(c,px);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';
+  const k=eob(lt/.14);
+  c.save();c.translate(W/2,by);c.scale(lerp(1.12,1,clamp(k)),lerp(1.12,1,clamp(k)));
+  c.strokeStyle='rgba(0,0,0,.8)';c.lineWidth=Math.max(2,px*.08);
+  lines.forEach((l,i)=>{const y=(i-(lines.length-1)/2)*px*1.12;c.strokeText(l,0,y);c.fillText(l,0,y)});
+  c.restore();c.restore();
+}
+
 /* ---------------- timeline ---------------- */
 const SHOTS=[], SFX=[], WIPES=[], LY=[];
 const ODS='ONE DAY AT A TIME'.split(' ');
 function L(t,d,text,style,o={}){LY.push(Object.assign({t,d,text,style},o))}
 function buildTimeline(){
-  // lyric-takeover events (times from Whisper word timestamps)
-  L(17.46,.62,'PAPER','scratch',{bg:'#111',fg:'#fff'});
-  L(23.10,.5,'MACHINE','glitch');
-  L(24.66,.6,'COFFEE','silver');
-  L(30.58,.55,'SCORE','scratch',{bg:'#ff8a00',fg:'#111'});
-  L(34.98,1.25,'ORGANISM','inside',{inner:'wind'});
-  L(37.26,.92,'ORGANISM','glitch');
-  L(39.52,.38,'LOAD','silver');
-  L(41.64,.58,'UNDERLINED','scratch',{underline:1,ul:'#111'});
-  const od=(ts,end,style)=>{ts.forEach((tt,i)=>{const e=i<4?ts[i+1]:end;if(style==='silver')L(tt,e-tt,ODS[i],'silver');});if(style==='stack')LY.push({t:ts[0],d:end-ts[0],style:'stack',words:ODS,times:ts})};
-  od([42.24,42.5,42.96,43.6,43.74],44.12,'silver');
-  od([44.14,44.48,44.8,45.1,45.24],46.4,'stack');
-  od([46.52,46.98,47.46,47.76,47.9],48.8,'silver');
-  od([48.96,49.6,50.08,50.34,50.52],52.0,'stack');
-  L(53.68,.7,'FINAL','silver');
-  L(58.92,.62,'RECEIPTS','scratch',{bg:'#111',fg:'#ffd400'});
-  L(61.56,.6,'MEMORY','glitch');
-  L(67.42,.55,'SCORE','silver');
-  L(71.92,1.25,'ORGANISM','inside',{inner:'kal'});
-  L(74.18,.95,'ORGANISM','glitch');
-  L(76.84,.62,'STAND UP','scratch',{bg:'#19a84a',fg:'#fff'});
-  L(79.04,.38,'AGAIN','glitch');
-  od([79.44,80.04,80.42,80.56,80.66],81.7,'silver');
-  L(81.74,1.6,'NOBODY','scratch',{bg:'#111',fg:'#fff'});
-  LY.push({t:83.42,d:1.35,style:'stack',words:['FOR','YOURSELF'],times:[83.46,83.7]});
-  L(85.0,.75,'DREAMS','glitch');
-  L(86.6,.62,'SHELF','scratch',{bg:'#ff2e93',fg:'#fff'});
-  L(87.9,1.35,'DIRECTION','inside',{inner:'wind'});
-  L(89.28,.7,'MAP','silver');
-  L(90.1,1.0,'STARFISH','scratch',{bg:'#ff8a00',fg:'#111',star:1});
-  L(95.5,1.25,'ORGANISM','inside',{inner:'slime'});
-  L(97.84,.95,'ORGANISM','glitch');
-  L(99.9,.55,'ROAD','silver');
-  L(102.24,.55,'UNDERLINED','scratch',{underline:1,ul:'#111'});
-  const f=[102.82,103.28,103.72,105.52,105.68];
-  f.forEach((tt,i)=>{const e=i<4?f[i+1]:106.9;L(tt,e-tt,ODS[i],'silver')});
-  LY.push({t:107.06,d:2.4,style:'stack',words:ODS,times:[107.08,107.68,108.08,108.34,108.48]});
-  LY.push({t:117.44,d:2.2,style:'stack',words:ODS,times:[117.46,118.22,118.6,118.86,118.98],soft:1});
-  LY.sort((a,b)=>a.t-b.t);
+  // Script lyric lines. Word times from Whisper; wording from the Suno script
+  // (e.g. "code" not "cold") except where the sung line clearly differs a lot.
+  const LINES=window.__LINES=[];
+  const Wd=(w,t,key)=>({w,t,key:key||null});
+  const add=(t,end,words,form)=>{words.forEach((w,i)=>w.i=i);LINES.push({t,end,words,form:form||''})};
+  // Verse 1
+  add(15.80,18.30,[Wd('Woke',15.80),Wd('up',16.30),Wd('in',16.50),Wd('a',16.70),Wd('room',16.84),Wd('full',17.10),Wd('of',17.32),Wd('paper',17.48),Wd('and',17.70),Wd('smoke',18.04)]);
+  add(18.30,20.98,[Wd('Every',18.30),Wd('bill',18.76),Wd('and',18.98),Wd('every',19.18),Wd('letter',19.42),Wd('like',19.68),Wd('a',19.98),Wd('bad',20.16),Wd('old',20.28),Wd('joke',20.40)]);
+  add(20.98,23.60,[Wd('Got',20.98),Wd('a',21.34),Wd('dozen',21.46),Wd('little',21.68),Wd('minds',22.06),Wd('living',22.44),Wd('in',22.72),Wd('my',22.94),Wd('machine',23.12)]);
+  add(23.60,26.16,[Wd('Counting',23.60),Wd('every',24.46),Wd('coffee,',24.68),Wd('every',25.14),Wd('cigarette',25.34),Wd('between',25.76)]);
+  // Pre-chorus 1
+  add(26.16,28.50,[Wd("They",26.16),Wd("don't",26.42),Wd('sleep,',26.64),Wd('they',27.10),Wd("don't",27.76),Wd('judge',27.96)]);
+  add(28.50,31.50,[Wd('They',28.50),Wd('just',29.06),Wd('keep',30.00),Wd('the',30.16),Wd('score',30.60)]);
+  // Chorus 1
+  add(34.98,37.26,[Wd('ORGANISM!',34.98,'organism'),Wd('Running',35.62),Wd('on',36.22),Wd('caffeine',36.50),Wd('and',36.74),Wd('code',37.00)],'organism');
+  add(37.26,39.88,[Wd('ORGANISM!',37.26,'organism'),Wd('Carrying',38.28),Wd('a',38.94),Wd('heavy',39.32),Wd('load',39.54)],'organism');
+  add(39.88,42.24,[Wd('Draw',39.88),Wd('a',40.46),Wd('line',40.72),Wd('and',41.02),Wd('get',41.26),Wd('it',41.46),Wd('UNDERLINED',41.64,'underlined')],'underlined');
+  add(42.24,46.52,[Wd('One',42.24,'odat'),Wd('day',42.50,'odat'),Wd('at',42.96,'odat'),Wd('a',43.60,'odat'),Wd('time,',43.74,'odat'),Wd('one',44.14,'odat'),Wd('day',44.48,'odat'),Wd('at',44.80,'odat'),Wd('a',45.10,'odat'),Wd('time',45.24,'odat')],'odat');
+  add(46.52,48.96,[Wd('One',46.52,'odat'),Wd('day',46.98,'odat'),Wd('at',47.46,'odat'),Wd('a',47.76,'odat'),Wd('time',47.90,'odat')],'odatEncore');
+  add(48.96,52.60,[Wd('One',48.96,'odat'),Wd('day',49.60,'odat'),Wd('at',50.08,'odat'),Wd('a',50.34,'odat'),Wd('time',50.52,'odat')],'odatEncore');
+  // Verse 2
+  add(52.80,55.28,[Wd('Divorce',52.80),Wd('papers',53.44),Wd('final,',53.68),Wd('the',54.38),Wd('ink',54.48),Wd('is',54.64),Wd('dry',54.90)]);
+  add(55.28,57.84,[Wd('The',55.28),Wd('court',55.74),Wd('sent',56.00),Wd('a',56.26),Wd('letter',56.48),Wd('and',56.68),Wd('I',56.98),Wd("didn't",57.08),Wd('cry',57.50)]);
+  add(57.84,60.52,[Wd('Tossed',57.84),Wd('the',58.64),Wd('old',58.78),Wd('receipts,',58.94),Wd('kept',59.44),Wd('the',59.54),Wd('ones',59.76),Wd('that',59.90),Wd('count',60.16)]);
+  add(60.52,63.14,[Wd('Every',60.52),Wd('crumpled',61.32),Wd('memory',61.58),Wd('going',61.92),Wd('in',62.28),Wd('the',62.64),Wd('out',62.84)]);
+  // Pre-chorus 2
+  add(63.14,65.44,[Wd("They",63.14),Wd("don't",63.38),Wd('sleep,',63.58),Wd('they',64.14),Wd("don't",64.70),Wd('judge',64.98)]);
+  add(65.44,68.64,[Wd('They',65.44),Wd('just',66.00),Wd('keep',66.28),Wd('the',66.86),Wd('score',67.44)]);
+  // Chorus 2 — sung line starts at "Stand up" (no "Fall down" in the take),
+  // so the on-screen line follows what's sung, with script wording for AGAIN.
+  add(71.92,74.18,[Wd('ORGANISM!',71.92,'organism'),Wd('Running',72.54),Wd('on',73.16),Wd('caffeine',73.46),Wd('and',73.66),Wd('code',73.94)],'organism');
+  add(74.18,76.86,[Wd('ORGANISM!',74.18,'organism'),Wd('Carrying',75.24),Wd('a',75.88),Wd('heavy',76.26),Wd('load',76.46)],'organism');
+  add(76.86,79.44,[Wd('Stand',76.86),Wd('up,',77.76),Wd('do',78.60),Wd('it',78.78),Wd('AGAIN',79.08,'again')],'again');
+  add(79.44,81.76,[Wd('One',79.44,'odat'),Wd('day',80.04,'odat'),Wd('at',80.42,'odat'),Wd('a',80.56,'odat'),Wd('time,',80.66,'odat'),Wd('my',81.16),Wd('friend',81.40)],'odat');
+  // Bridge
+  add(81.76,84.52,[Wd("Nobody's",81.76),Wd('gonna',82.86),Wd('do',83.02),Wd('it',83.32),Wd('FOR',83.46,'yourself'),Wd('YOURSELF',83.70,'yourself')],'yourself');
+  add(84.52,87.08,[Wd('Pull',84.52),Wd('the',84.88),Wd('dusty',85.10),Wd('dreams',85.34),Wd('down',85.70),Wd('from',86.02),Wd('the',86.30),Wd('shelf',86.68)]);
+  add(87.08,89.72,[Wd('Losing',87.08),Wd('your',87.66),Wd('DIRECTION?',87.92,'direction'),Wd('Check',88.46),Wd('the',88.94),Wd('map',89.30)],'direction');
+  add(89.72,94.00,[Wd('Starfish',89.72,'star'),Wd('in',90.10),Wd('the',90.48),Wd('dome,',90.72),Wd('get',91.00),Wd('off',91.30),Wd('your',91.94),Wd('back',92.38)],'star');
+  // Final chorus
+  add(95.52,97.86,[Wd('ORGANISM!',95.52,'organism'),Wd('Running',96.28),Wd('on',96.86),Wd('caffeine',97.12),Wd('and',97.34),Wd('code',97.60)],'organism');
+  add(97.86,100.42,[Wd('ORGANISM!',97.86,'organism'),Wd('Taking',98.98),Wd('back',99.42),Wd('the',99.74),Wd('road',99.92)],'organism');
+  add(100.42,102.82,[Wd('Draw',100.42),Wd('a',101.10),Wd('line',101.34),Wd('and',101.66),Wd('get',101.90),Wd('it',102.06),Wd('UNDERLINED',102.26,'underlined')],'underlined');
+  add(102.82,107.08,[Wd('One',102.82,'odat'),Wd('day',103.20,'odat'),Wd('at',103.72,'odat'),Wd('a',105.52,'odat'),Wd('time',105.68,'odat')],'odat');
+  add(107.08,110.00,[Wd('One',107.08,'odat'),Wd('day',107.68,'odat'),Wd('at',108.08,'odat'),Wd('a',108.34,'odat'),Wd('time',108.48,'odat')],'odatEncore');
+  // Outro
+  add(117.46,119.25,[Wd('One',117.46,'odat'),Wd('day',118.22,'odat'),Wd('at',118.60,'odat'),Wd('a',118.86,'odat'),Wd('time!',118.98,'odat')],'odatSoft');
+
+  // Credits after the 10/10 opening go in instrumental gaps (over the visuals,
+  // not as full black cards) so they never crowd out the lyrics.
+  const CREDS=window.__CREDS=[
+    {t:31.55,d:1.15,text:'ORGANISM ROBERT'},
+    {t:32.72,d:1.12,text:'PERSONA ROBERT BÖTTCHER'},
+    {t:33.88,d:1.05,text:'COMPANY GbR'},
+    {t:68.70,d:1.05,text:'COLONY4X'},
+    {t:69.78,d:1.05,text:'CODER HELPER'},
+    {t:70.86,d:1.00,text:'ROBERTS DIARY'},
+    {t:94.08,d:1.35,text:'and KDP DESK BOT'},
+    {t:110.15,d:2.15,text:'MUSIC By ROBERT BOETTCHER with SUNO'},
+    {t:112.35,d:2.20,text:'SOUND EFFECTS & ANIMATION By ORGANISM ROBERT'},
+    {t:114.60,d:2.50,text:'DiRECTeD BY ROBERT BOETTCHER'}
+  ];
 
   // fixed shots
   const fixed=[];
@@ -472,16 +659,6 @@ function buildTimeline(){
   bi+=1;
   const titleStart=BEATS[bi];const tEnd=BEATS[snapIdx(15.8)];
   fx(titleStart,tEnd,'title',{letterStart:.1});
-  const blocked=z=>LY.filter(l=>l.t>z[0]&&l.t<z[1]).map(l=>[l.t-.15,l.t+l.d+.15]);
-  function place(zone,texts,n,gapB){
-    let i=snapIdx(zone[0]);const bk=blocked(zone);
-    for(const text of texts){
-      for(;;i++){const a=BEATS[i],b=BEATS[i+n];if(b>zone[1]+3){console.warn('credit overflow',text);break}
-        if(!bk.some(k=>a<k[1]&&b>k[0]))break}
-      const a=BEATS[i],b=BEATS[i+n];fx(a,b,'credit',{text});i+=n+gapB}
-  }
-  place([17.0,34.0],['ORGANISM ROBERT','PERSONA ROBERT BÖTTCHER','COMPANY GbR','COLONY4X','CODER HELPER','ROBERTS DIARY'],4,1);
-  place([53.0,70.5],['and KDP DESK BOT','MUSIC By ROBERT BOETTCHER with SUNO','SOUND EFFECTS & ANIMATION By ORGANISM ROBERT','DiRECTeD BY ROBERT BOETTCHER'],5,1);
   const hz=BEATS[snapIdx(109.45)];
   fx(hz,T_END,'horizon');
   fixed.sort((a,b)=>a.t0-b.t0);
@@ -565,17 +742,20 @@ function render(t){
     case 'horizon':{const hp=clamp((t-s.t0)/(T_END-s.t0-2)),sd=s.seed;sceneWind(c,t-s.t0,sd,{hp:Math.pow(hp,.8),noObj:t-s.t0>5.5||true});break}
   }
   c.restore();
-  // lyric takeovers
-  for(let i=0;i<LY.length;i++){const y=LY[i];if(t<y.t)break;if(t>=y.t+y.d)continue;
-    const l=t-y.t,seed=hash(Math.round(y.t*100),7);c.save();
-    if(y.style==='glitch')styleGlitch(c,y.text,l,seed);
-    else if(y.style==='scratch'){styleScratch(c,y.text,l,seed,y);if(y.star){sprite(c,4,W*.5,H*.2,S*.3,l*4);sprite(c,4,W*.5,H*.84,S*.25,-l*3)}}
-    else if(y.style==='silver')styleSilver(c,y.text,l,seed);
-    else if(y.style==='inside')styleInside(c,y.text,l,seed,y.inner);
-    else if(y.style==='stack'){
-      if(y.soft){const fade=clamp(1-(t-(y.t+y.d-.5))/.5);c.globalAlpha=fade;c.fillStyle=`rgba(0,0,0,${.35*fade})`;c.fillRect(0,0,W,H);styleStack(c,y.words,y.times,l,y.t,seed,true)}
-      else styleStack(c,y.words,y.times,l,y.t,seed,false)}
-    c.restore();
+  // script lyrics (word-pops) over the visuals
+  const lines=window.__LINES||[];
+  for(const line of lines){
+    const fade=.16; if(t<line.t||t>line.end+fade)continue;
+    const aIn=clamp((t-line.t)/.08), aOut=t<=line.end?1:clamp(1-(t-line.end)/fade);
+    drawScriptLine(c,line,t,aIn*aOut);
+  }
+  // remaining credits in instrumental gaps, over whatever shot is up
+  const creds=window.__CREDS||[];
+  const lyricOn=lines.some(line=>t>=line.t&&t<=line.end+.05);
+  for(const cr of creds){
+    if(t<cr.t||t>cr.t+cr.d)continue;
+    if(lyricOn)continue;
+    drawGapCredit(c,t-cr.t,cr.d,cr.text,hash(Math.round(cr.t*100),3));
   }
   // cut flash on non-credit shots
   if(s.kind==='wind'||s.kind==='kal'||s.kind==='collage'){if(lt<.07){c.fillStyle=`rgba(255,255,255,${.3*(1-lt/.07)})`;c.fillRect(0,0,W,H)}}
@@ -684,7 +864,7 @@ async function loadAudio(){
 }
 function boot(){
   buildSprites();buildTimeline();resize();
-  window.__shots=SHOTS;window.__ly=LY;window.__sfx=SFX;window.__render=render;
+  window.__shots=SHOTS;window.__ly=LY;window.__sfx=SFX;window.__render=render;window.__lines=window.__LINES;window.__creds=window.__CREDS;
   if(seekT!==null){startOv.classList.add('hide');render(seekT);window.__ready=true;return}
   const idle=()=>{if(state==='idle'){drawIdle();requestAnimationFrame(idle)}};idle();
   loadAudio();window.__ready=true;

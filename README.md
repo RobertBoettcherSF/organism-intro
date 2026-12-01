@@ -16,7 +16,9 @@ Tap the big button (browsers block autoplay with sound). Works on phone and desk
 - Title *ORGANISM* built from "object letters" (coffee cups, paper, cigarettes, envelopes, starfish)
 - Car-windshield POV with objects flying past the glass, crumpled-paper wipes, spinning kaleidoscopes,
   graffiti / trash / radioactive / slime collage flashes
-- Lyric words taking over the screen in different styles, timed to the vocals (ORGANISM, UNDERLINED, AGAIN, FOR YOURSELF, DIRECTION, ONE DAY AT A TIME ...)
+- The Suno lyric script on screen, line by line, with words popping in on the vocal timestamps (script wording such as "code" and "a bad old joke", even where the automatic transcript slipped)
+- Key words in distinctive styles: ORGANISM, UNDERLINED, AGAIN, FOR YOURSELF, DIRECTION, ONE DAY AT A TIME
+- Full lines wrap on a phone; they are never rotated
 - Synthesized sound effects (projector whir, whooshes, paper crunch) layered quietly over the music
 
 ## How it was timed
