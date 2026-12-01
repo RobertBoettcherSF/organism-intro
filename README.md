@@ -3,8 +3,10 @@
 A Bio-Dome-style (1996) opening-credits animation, drawn entirely in code (canvas 2D + Web Audio).
 No video, no copyrighted assets: just `index.html` and the song `organism.mp3`.
 
-**Play it:** https://raw.githack.com/RobertBoettcherSF/organism-intro/main/index.html
-(or GitHub Pages: https://robertboettchersf.github.io/organism-intro/)
+**Play it (best):** https://robertboettchersf.github.io/organism-intro/
+
+Also works via raw.githack: https://raw.githack.com/RobertBoettcherSF/organism-intro/main/index.html
+(githack shows a one-time "One more step / Open the page" notice first.)
 
 Tap the big button (browsers block autoplay with sound). Works on phone and desktop. Replay at the end.
 
